@@ -7,7 +7,16 @@ use crate::font::coverage_4x8;
 
 /// Ramp mapping. `cell_l` is one brightness per cell; `levels` is scratch space.
 #[allow(clippy::too_many_arguments)]
-pub fn map_ramp(cell_l: &[u8], w: usize, h: usize, glyphs: &[char], invert: bool, dither: Dither, levels: &mut Vec<u8>, out: &mut [char]) {
+pub fn map_ramp(
+    cell_l: &[u8],
+    w: usize,
+    h: usize,
+    glyphs: &[char],
+    invert: bool,
+    dither: Dither,
+    levels: &mut Vec<u8>,
+    out: &mut [char],
+) {
     let n = glyphs.len();
     levels.resize(w * h, 0);
     quantize(cell_l, w, h, n, dither, levels);
@@ -21,7 +30,15 @@ pub fn map_ramp(cell_l: &[u8], w: usize, h: usize, glyphs: &[char], invert: bool
 const BRAILLE_BIT: [[u8; 2]; 4] = [[0x01, 0x08], [0x02, 0x10], [0x04, 0x20], [0x40, 0x80]];
 
 /// Braille mapping. `half` is the 2x4-per-cell brightness plane; `levels` is scratch space.
-pub fn map_braille(half: &[u8], w: usize, h: usize, invert: bool, dither: Dither, levels: &mut Vec<u8>, out: &mut [char]) {
+pub fn map_braille(
+    half: &[u8],
+    w: usize,
+    h: usize,
+    invert: bool,
+    dither: Dither,
+    levels: &mut Vec<u8>,
+    out: &mut [char],
+) {
     let (hw, hh) = (w * 2, h * 4);
     levels.resize(hw * hh, 0);
     quantize(half, hw, hh, 2, dither, levels);
@@ -62,9 +79,13 @@ pub fn overlay_edges(half: &[u8], w: usize, h: usize, threshold: f32, out: &mut 
                     let x = (cx * 2 + sx) as isize;
                     let y = (cy * 4 + sy) as isize;
                     let gx = px(x + 1, y - 1) + 2.0 * px(x + 1, y) + px(x + 1, y + 1)
-                        - px(x - 1, y - 1) - 2.0 * px(x - 1, y) - px(x - 1, y + 1);
+                        - px(x - 1, y - 1)
+                        - 2.0 * px(x - 1, y)
+                        - px(x - 1, y + 1);
                     let gy = px(x - 1, y + 1) + 2.0 * px(x, y + 1) + px(x + 1, y + 1)
-                        - px(x - 1, y - 1) - 2.0 * px(x, y - 1) - px(x + 1, y - 1);
+                        - px(x - 1, y - 1)
+                        - 2.0 * px(x, y - 1)
+                        - px(x + 1, y - 1);
                     sxx += gx * gx;
                     syy += gy * gy;
                     sxy += gx * gy;
@@ -97,7 +118,10 @@ pub struct ShapeTable {
 impl ShapeTable {
     /// Printable ASCII, dropping glyphs whose 4x8 coverage duplicates an earlier one.
     pub fn ascii() -> Self {
-        let mut t = ShapeTable { glyphs: Vec::new(), cov: Vec::new() };
+        let mut t = ShapeTable {
+            glyphs: Vec::new(),
+            cov: Vec::new(),
+        };
         for c in (0x20u8..0x7F).map(char::from) {
             let cov = coverage_4x8(c);
             if !t.cov.contains(&cov) {
@@ -111,7 +135,14 @@ impl ShapeTable {
 
 /// Shape matching: each cell takes the glyph whose ink coverage has the smallest sum of
 /// absolute differences from the cell's 4x8 brightness patch. `full` is that plane.
-pub fn map_shape(full: &[u8], w: usize, h: usize, invert: bool, table: &ShapeTable, out: &mut [char]) {
+pub fn map_shape(
+    full: &[u8],
+    w: usize,
+    h: usize,
+    invert: bool,
+    table: &ShapeTable,
+    out: &mut [char],
+) {
     let fw = w * 4;
     let mut patch = [0u8; 32];
     for cy in 0..h {
@@ -124,7 +155,11 @@ pub fn map_shape(full: &[u8], w: usize, h: usize, invert: bool, table: &ShapeTab
             }
             let mut best = (u32::MAX, ' ');
             for (cov, g) in table.cov.iter().zip(&table.glyphs) {
-                let d: u32 = cov.iter().zip(&patch).map(|(a, b)| a.abs_diff(*b) as u32).sum();
+                let d: u32 = cov
+                    .iter()
+                    .zip(&patch)
+                    .map(|(a, b)| a.abs_diff(*b) as u32)
+                    .sum();
                 if d < best.0 {
                     best = (d, *g);
                 }
@@ -143,7 +178,16 @@ mod tests {
 
     fn ramp(l: &[u8], invert: bool) -> Vec<char> {
         let mut out = vec![' '; l.len()];
-        map_ramp(l, l.len(), 1, STD, invert, Dither::None, &mut Vec::new(), &mut out);
+        map_ramp(
+            l,
+            l.len(),
+            1,
+            STD,
+            invert,
+            Dither::None,
+            &mut Vec::new(),
+            &mut out,
+        );
         out
     }
 

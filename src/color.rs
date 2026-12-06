@@ -5,23 +5,42 @@ use crate::grid::Color;
 
 /// xterm's default values for the 16 ANSI colors.
 pub const ANSI16: [[u8; 3]; 16] = [
-    [0, 0, 0], [205, 0, 0], [0, 205, 0], [205, 205, 0],
-    [0, 0, 238], [205, 0, 205], [0, 205, 205], [229, 229, 229],
-    [127, 127, 127], [255, 0, 0], [0, 255, 0], [255, 255, 0],
-    [92, 92, 255], [255, 0, 255], [0, 255, 255], [255, 255, 255],
+    [0, 0, 0],
+    [205, 0, 0],
+    [0, 205, 0],
+    [205, 205, 0],
+    [0, 0, 238],
+    [205, 0, 205],
+    [0, 205, 205],
+    [229, 229, 229],
+    [127, 127, 127],
+    [255, 0, 0],
+    [0, 255, 0],
+    [255, 255, 0],
+    [92, 92, 255],
+    [255, 0, 255],
+    [0, 255, 255],
+    [255, 255, 255],
 ];
 const CUBE: [u8; 6] = [0, 95, 135, 175, 215, 255];
 
 fn dist(a: [u8; 3], b: [u8; 3]) -> u32 {
-    a.iter().zip(b).map(|(x, y)| (*x as i32 - y as i32).pow(2) as u32).sum()
+    a.iter()
+        .zip(b)
+        .map(|(x, y)| (*x as i32 - y as i32).pow(2) as u32)
+        .sum()
 }
 
 pub fn ansi16(c: [u8; 3]) -> u8 {
-    (0..16).min_by_key(|i| dist(c, ANSI16[*i as usize])).unwrap()
+    (0..16)
+        .min_by_key(|i| dist(c, ANSI16[*i as usize]))
+        .unwrap()
 }
 
 fn cube_level(v: u8) -> usize {
-    (0..6).min_by_key(|i| (CUBE[*i] as i32 - v as i32).abs()).unwrap()
+    (0..6)
+        .min_by_key(|i| (CUBE[*i] as i32 - v as i32).abs())
+        .unwrap()
 }
 
 fn gray_level(l: u8) -> usize {
@@ -134,7 +153,10 @@ mod tests {
     fn quantize_by_mode() {
         let c = [200, 100, 50];
         assert_eq!(quantize(c, 120, ColorMode::Mono), Color::Default);
-        assert_eq!(quantize(c, 120, ColorMode::Truecolor), Color::Rgb(200, 100, 50));
+        assert_eq!(
+            quantize(c, 120, ColorMode::Truecolor),
+            Color::Rgb(200, 100, 50)
+        );
         assert_eq!(quantize(c, 128, ColorMode::Grayscale), Color::Idx(244));
         assert!(matches!(quantize(c, 120, ColorMode::Ansi16), Color::Idx(i) if i < 16));
     }

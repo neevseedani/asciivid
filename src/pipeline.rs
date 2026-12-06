@@ -60,7 +60,12 @@ impl Pipeline {
     pub fn process(&mut self, rgb: &[u8], s: &Settings) -> &CellGrid {
         let (w, h) = self.frame_size();
         let (cols, rows, k) = (self.cols, self.rows, self.kernel);
-        assert!(rgb.len() >= w * h * 3, "frame is {} bytes, expected {}", rgb.len(), w * h * 3);
+        assert!(
+            rgb.len() >= w * h * 3,
+            "frame is {} bytes, expected {}",
+            rgb.len(),
+            w * h * 3
+        );
 
         luma(k, rgb, &mut self.full);
         downsample(k, &self.full, w, h, 1, 2, 2, &mut self.half);
@@ -75,7 +80,10 @@ impl Pipeline {
         let lut = &self.lut;
         let identity = key == (0.0, 1.0, 1.0);
         if !identity {
-            self.half.iter_mut().chain(self.cell_l.iter_mut()).for_each(|v| *v = lut[*v as usize]);
+            self.half
+                .iter_mut()
+                .chain(self.cell_l.iter_mut())
+                .for_each(|v| *v = lut[*v as usize]);
         }
 
         match s.mode {
@@ -83,14 +91,38 @@ impl Pipeline {
                 if !identity {
                     self.full.iter_mut().for_each(|v| *v = lut[*v as usize]);
                 }
-                map_shape(&self.full, cols, rows, s.invert, &self.shapes, &mut self.glyphs);
+                map_shape(
+                    &self.full,
+                    cols,
+                    rows,
+                    s.invert,
+                    &self.shapes,
+                    &mut self.glyphs,
+                );
             }
             Mode::Ramp | Mode::Edges => {
                 if s.ramp == RampKind::Braille && s.mode == Mode::Ramp {
-                    map_braille(&self.half, cols, rows, s.invert, s.dither, &mut self.levels, &mut self.glyphs);
+                    map_braille(
+                        &self.half,
+                        cols,
+                        rows,
+                        s.invert,
+                        s.dither,
+                        &mut self.levels,
+                        &mut self.glyphs,
+                    );
                 } else {
                     let ramp = s.ramp_glyphs();
-                    map_ramp(&self.cell_l, cols, rows, &ramp, s.invert, s.dither, &mut self.levels, &mut self.glyphs);
+                    map_ramp(
+                        &self.cell_l,
+                        cols,
+                        rows,
+                        &ramp,
+                        s.invert,
+                        s.dither,
+                        &mut self.levels,
+                        &mut self.glyphs,
+                    );
                 }
                 if s.mode == Mode::Edges {
                     overlay_edges(&self.half, cols, rows, s.edge_threshold, &mut self.glyphs);
@@ -99,7 +131,11 @@ impl Pipeline {
         }
 
         for i in 0..cols * rows {
-            let mut c = [self.cell_rgb[i * 3], self.cell_rgb[i * 3 + 1], self.cell_rgb[i * 3 + 2]];
+            let mut c = [
+                self.cell_rgb[i * 3],
+                self.cell_rgb[i * 3 + 1],
+                self.cell_rgb[i * 3 + 2],
+            ];
             if !identity {
                 c = c.map(|v| lut[v as usize]);
             }
@@ -118,20 +154,39 @@ fn lighten(v: u8) -> u8 {
 /// is drawn in a darker or lighter shade of it so it stays visible.
 fn colorize(ch: char, c: [u8; 3], l: u8, s: &Settings) -> Cell {
     if s.color == ColorMode::Mono {
-        return Cell { ch, fg: Color::Default, bg: Color::Default };
+        return Cell {
+            ch,
+            fg: Color::Default,
+            bg: Color::Default,
+        };
     }
     let q = quantize(c, l, s.color);
     if s.fill {
         let (sc, sl) = if l >= 128 {
-            (c.map(|v| (v as u16 * 2 / 5) as u8), (l as u16 * 2 / 5) as u8)
+            (
+                c.map(|v| (v as u16 * 2 / 5) as u8),
+                (l as u16 * 2 / 5) as u8,
+            )
         } else {
             (c.map(lighten), lighten(l))
         };
-        Cell { ch, fg: quantize(sc, sl, s.color), bg: q }
+        Cell {
+            ch,
+            fg: quantize(sc, sl, s.color),
+            bg: q,
+        }
     } else if ch == ' ' {
-        Cell { ch, fg: Color::Default, bg: Color::Default }
+        Cell {
+            ch,
+            fg: Color::Default,
+            bg: Color::Default,
+        }
     } else {
-        Cell { ch, fg: q, bg: Color::Default }
+        Cell {
+            ch,
+            fg: q,
+            bg: Color::Default,
+        }
     }
 }
 
@@ -151,7 +206,10 @@ mod tests {
         let mut p = Pipeline::new(3, 2, Kernel::detect());
         let rgb = solid(&p, [255, 255, 255]);
         let g = p.process(&rgb, &Settings::default());
-        assert!(g.cells.iter().all(|c| c.ch == '@' && c.fg == Color::Rgb(255, 255, 255)));
+        assert!(g
+            .cells
+            .iter()
+            .all(|c| c.ch == '@' && c.fg == Color::Rgb(255, 255, 255)));
     }
 
     #[test]
@@ -159,14 +217,20 @@ mod tests {
         let mut p = Pipeline::new(3, 2, Kernel::detect());
         let rgb = solid(&p, [0, 0, 0]);
         let g = p.process(&rgb, &Settings::default());
-        assert!(g.cells.iter().all(|c| c.ch == ' ' && c.fg == Color::Default));
+        assert!(g
+            .cells
+            .iter()
+            .all(|c| c.ch == ' ' && c.fg == Color::Default));
     }
 
     #[test]
     fn fill_paints_background_and_contrasts_glyph() {
         let mut p = Pipeline::new(2, 2, Kernel::detect());
         let rgb = solid(&p, [200, 40, 40]);
-        let s = Settings { fill: true, ..Settings::default() };
+        let s = Settings {
+            fill: true,
+            ..Settings::default()
+        };
         let c = p.process(&rgb, &s).cells[0];
         assert_eq!(c.bg, Color::Rgb(200, 40, 40));
         assert_ne!(c.fg, c.bg);
@@ -177,7 +241,10 @@ mod tests {
         let mut p = Pipeline::new(2, 1, Kernel::detect());
         let rgb = solid(&p, [100, 100, 100]);
         let dim = p.process(&rgb, &Settings::default()).cells[0].ch;
-        let s = Settings { brightness: 0.5, ..Settings::default() };
+        let s = Settings {
+            brightness: 0.5,
+            ..Settings::default()
+        };
         let bright = p.process(&rgb, &s).cells[0].ch;
         assert_ne!(dim, bright);
     }
@@ -191,8 +258,17 @@ mod tests {
         let rgb: Vec<u8> = (0..w * h * 3).map(|i| ((i * 7919) % 251) as u8).collect();
         for mode in [Mode::Ramp, Mode::Edges, Mode::Shape] {
             for ramp in [RampKind::Standard, RampKind::Braille] {
-                let s = Settings { mode, ramp, color: ColorMode::Ansi256, ..Settings::default() };
-                assert_eq!(a.process(&rgb, &s), b.process(&rgb, &s), "{mode:?} {ramp:?}");
+                let s = Settings {
+                    mode,
+                    ramp,
+                    color: ColorMode::Ansi256,
+                    ..Settings::default()
+                };
+                assert_eq!(
+                    a.process(&rgb, &s),
+                    b.process(&rgb, &s),
+                    "{mode:?} {ramp:?}"
+                );
             }
         }
     }

@@ -237,7 +237,8 @@ pub const RAMP_DENSE: &str =
     " .'`^\",:;Il!i><~+_-?][}{1)(|\\/tfjrxnuvczXYUJCLQ0OZmwqpdbkhao*#MW&8%B@$";
 pub const RAMP_BLOCKS: &str = " \u{2591}\u{2592}\u{2593}\u{2588}";
 /// Used for cells that need a ramp glyph while the braille preset is active (edges mode).
-pub const RAMP_BRAILLE_FALLBACK: &str = " \u{2802}\u{2806}\u{2816}\u{2836}\u{2837}\u{283f}\u{287f}\u{28ff}";
+pub const RAMP_BRAILLE_FALLBACK: &str =
+    " \u{2802}\u{2806}\u{2816}\u{2836}\u{2837}\u{283f}\u{287f}\u{28ff}";
 
 impl Settings {
     /// Overlay every option that is set.
@@ -249,7 +250,17 @@ impl Settings {
         macro_rules! set {
             ($($f:ident),*) => { $( if let Some(v) = o.$f { self.$f = v; } )* };
         }
-        set!(ramp, invert, color, fill, mode, dither, edge_threshold, cell_aspect, brightness);
+        set!(
+            ramp,
+            invert,
+            color,
+            fill,
+            mode,
+            dither,
+            edge_threshold,
+            cell_aspect,
+            brightness
+        );
         set!(contrast, gamma, saturation, speed, looping, seek, mute, status);
         if o.width.is_some() {
             self.width = o.width;
@@ -284,7 +295,13 @@ impl Settings {
         if self.chars.chars().count() < 2 {
             bail!("--chars needs at least 2 characters");
         }
-        if !(self.contrast >= 0.0) || !(self.gamma > 0.0) || !(self.saturation >= 0.0) {
+        let ok = |v: f32, min: f32, inclusive: bool| {
+            v.is_finite() && (v > min || (inclusive && v == min))
+        };
+        if !ok(self.contrast, 0.0, true)
+            || !ok(self.gamma, 0.0, false)
+            || !ok(self.saturation, 0.0, true)
+        {
             bail!("contrast and saturation must be >= 0 and gamma > 0");
         }
         if !(0.05..=16.0).contains(&self.speed) {
@@ -296,7 +313,7 @@ impl Settings {
         if !(-1.0..=1.0).contains(&self.brightness) {
             bail!("--brightness must be between -1 and 1");
         }
-        if matches!(self.fps, Some(f) if !(f > 0.0)) {
+        if matches!(self.fps, Some(f) if !ok(f, 0.0, false)) {
             bail!("--fps must be positive");
         }
         Ok(())
@@ -335,7 +352,10 @@ pub fn parse_time(s: &str) -> Result<f64, String> {
         return Err(format!("invalid time {s:?}"));
     }
     for p in &parts {
-        let v: f64 = p.trim().parse().map_err(|_| format!("invalid time {s:?}"))?;
+        let v: f64 = p
+            .trim()
+            .parse()
+            .map_err(|_| format!("invalid time {s:?}"))?;
         if v < 0.0 {
             return Err(format!("invalid time {s:?}"));
         }
@@ -371,7 +391,13 @@ mod tests {
     fn cli_overrides_toml() {
         let f = toml_file("ramp = \"dense\"\ncontrast = 1.5\ninvert = true\n");
         let s = Settings::resolve(&cli(&[
-            "in.mp4", "--config", f.path_str(), "--ramp", "blocks", "--contrast", "0.8",
+            "in.mp4",
+            "--config",
+            f.path_str(),
+            "--ramp",
+            "blocks",
+            "--contrast",
+            "0.8",
             "--invert=false",
         ]))
         .unwrap();
@@ -427,8 +453,8 @@ mod tests {
             pub fn new(name: &str, text: &str) -> Self {
                 static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
                 let n = N.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-                let dir = std::env::temp_dir()
-                    .join(format!("asciivid-test-{}-{n}", std::process::id()));
+                let dir =
+                    std::env::temp_dir().join(format!("asciivid-test-{}-{n}", std::process::id()));
                 std::fs::create_dir_all(&dir).unwrap();
                 let p = dir.join(name);
                 std::fs::write(&p, text).unwrap();

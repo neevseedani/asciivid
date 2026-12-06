@@ -61,15 +61,24 @@ mod tests {
 
     #[test]
     fn none_maps_endpoints_and_rounds() {
-        assert_eq!(run(&[0, 255, 127, 128], 4, 1, 3, Dither::None), vec![0, 2, 1, 1]);
-        assert_eq!(run(&[0, 63, 64, 255], 4, 1, 2, Dither::None), vec![0, 0, 0, 1]);
+        assert_eq!(
+            run(&[0, 255, 127, 128], 4, 1, 3, Dither::None),
+            vec![0, 2, 1, 1]
+        );
+        assert_eq!(
+            run(&[0, 63, 64, 255], 4, 1, 2, Dither::None),
+            vec![0, 0, 0, 1]
+        );
     }
 
     #[test]
     fn floyd_steinberg_preserves_mean() {
         let (w, h) = (32, 32);
         let src = vec![100u8; w * h];
-        let ones = run(&src, w, h, 2, Dither::FloydSteinberg).iter().filter(|v| **v == 1).count();
+        let ones = run(&src, w, h, 2, Dither::FloydSteinberg)
+            .iter()
+            .filter(|v| **v == 1)
+            .count();
         let mean = ones as f32 / (w * h) as f32;
         assert!((mean - 100.0 / 255.0).abs() < 0.02, "mean {mean}");
     }
@@ -80,8 +89,12 @@ mod tests {
         assert_eq!(out.iter().filter(|v| **v == 1).count(), 8);
         // Bayer threshold 0 cell (top-left) turns on first, threshold 15 cell last.
         assert_eq!(run(&[10u8; 16], 4, 4, 2, Dither::Ordered)[0], 1);
-        assert!(run(&[0u8; 16], 4, 4, 2, Dither::Ordered).iter().all(|v| *v == 0));
-        assert!(run(&[255u8; 16], 4, 4, 2, Dither::Ordered).iter().all(|v| *v == 1));
+        assert!(run(&[0u8; 16], 4, 4, 2, Dither::Ordered)
+            .iter()
+            .all(|v| *v == 0));
+        assert!(run(&[255u8; 16], 4, 4, 2, Dither::Ordered)
+            .iter()
+            .all(|v| *v == 1));
     }
 
     #[test]

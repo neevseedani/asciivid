@@ -41,7 +41,9 @@ mod tests {
 
     #[test]
     fn zero_contrast_is_flat_gray_and_brightness_shifts() {
-        assert!(build_lut(0.0, 0.0, 1.0).iter().all(|v| (127..=128).contains(v)));
+        assert!(build_lut(0.0, 0.0, 1.0)
+            .iter()
+            .all(|v| (127..=128).contains(v)));
         let lut = build_lut(0.2, 1.0, 1.0);
         assert_eq!(lut[0], 51);
         assert_eq!(lut[255], 255);

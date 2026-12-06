@@ -19,7 +19,11 @@ pub struct Cell {
 
 impl Default for Cell {
     fn default() -> Self {
-        Cell { ch: ' ', fg: Color::Default, bg: Color::Default }
+        Cell {
+            ch: ' ',
+            fg: Color::Default,
+            bg: Color::Default,
+        }
     }
 }
 
@@ -39,7 +43,11 @@ pub struct CellGrid {
 
 impl CellGrid {
     pub fn new(w: usize, h: usize) -> Self {
-        CellGrid { w, h, cells: vec![Cell::default(); w * h] }
+        CellGrid {
+            w,
+            h,
+            cells: vec![Cell::default(); w * h],
+        }
     }
 
     pub fn get(&self, x: usize, y: usize) -> &Cell {

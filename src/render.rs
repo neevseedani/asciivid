@@ -60,7 +60,8 @@ impl Renderer {
             self.pen.1 = bg;
         }
         let mut tmp = [0u8; 4];
-        self.buf.extend_from_slice(c.ch.encode_utf8(&mut tmp).as_bytes());
+        self.buf
+            .extend_from_slice(c.ch.encode_utf8(&mut tmp).as_bytes());
     }
 
     /// Writing `c` needs no color change and takes one byte.
@@ -152,10 +153,18 @@ mod tests {
         let mut g = CellGrid::new(3, 2);
         let mut r = Renderer::new();
         r.render_diff(&g);
-        g.cells[4] = Cell { ch: 'x', fg: Color::Rgb(1, 2, 3), bg: Color::Default };
+        g.cells[4] = Cell {
+            ch: 'x',
+            fg: Color::Rgb(1, 2, 3),
+            bg: Color::Default,
+        };
         assert_eq!(s(r.render_diff(&g)), "\x1b[2;2H\x1b[38;2;1;2;3mx");
         // pen is remembered across frames: same color again needs no SGR
-        g.cells[5] = Cell { ch: 'y', fg: Color::Rgb(1, 2, 3), bg: Color::Default };
+        g.cells[5] = Cell {
+            ch: 'y',
+            fg: Color::Rgb(1, 2, 3),
+            bg: Color::Default,
+        };
         assert_eq!(s(r.render_diff(&g)), "\x1b[2;3Hy");
     }
 
@@ -201,6 +210,104 @@ mod tests {
         assert!(out.contains("\x1b[1;1H") && out.contains("\x1b[2;1H"));
         r.invalidate();
         assert_eq!(s(r.render_diff(&big)).matches('q').count(), 6);
+    }
+
+    /// Minimal terminal: CUP, CUF, SGR (ignored) and printable chars on a fixed screen.
+    pub(crate) struct Screen {
+        pub w: usize,
+        pub h: usize,
+        pub chars: Vec<char>,
+        x: usize,
+        y: usize,
+    }
+
+    impl Screen {
+        pub fn new(w: usize, h: usize) -> Self {
+            Screen {
+                w,
+                h,
+                chars: vec![' '; w * h],
+                x: 0,
+                y: 0,
+            }
+        }
+        pub fn feed(&mut self, bytes: &[u8]) {
+            let text = std::str::from_utf8(bytes).unwrap();
+            let mut it = text.chars().peekable();
+            while let Some(c) = it.next() {
+                if c != '\x1b' {
+                    assert!(
+                        self.x < self.w && self.y < self.h,
+                        "write outside screen at {},{}",
+                        self.x,
+                        self.y
+                    );
+                    self.chars[self.y * self.w + self.x] = c;
+                    self.x += 1;
+                    continue;
+                }
+                assert_eq!(it.next(), Some('['));
+                let mut params = String::new();
+                let fin = loop {
+                    let c = it.next().unwrap();
+                    if c.is_ascii_alphabetic() {
+                        break c;
+                    }
+                    params.push(c);
+                };
+                let nums: Vec<usize> = params.split(';').map(|p| p.parse().unwrap_or(1)).collect();
+                match fin {
+                    'H' => {
+                        self.y = nums[0] - 1;
+                        self.x = nums.get(1).copied().unwrap_or(1) - 1;
+                    }
+                    'C' => self.x += nums[0],
+                    'm' | 'h' | 'l' | 'K' | 'J' => {}
+                    other => panic!("unexpected sequence {other}"),
+                }
+            }
+        }
+        pub fn region(&self, ox: usize, oy: usize, w: usize, h: usize) -> String {
+            let mut s = String::new();
+            for y in oy..oy + h {
+                s.extend(&self.chars[y * self.w + ox..y * self.w + ox + w]);
+                s.push('\n');
+            }
+            s
+        }
+    }
+
+    #[test]
+    fn diff_stream_reproduces_every_frame_on_a_screen() {
+        let (w, h, ox, oy) = (23, 7, 5, 2);
+        let mut screen = Screen::new(w + 2 * ox, h + 2 * oy);
+        let mut r = Renderer::new();
+        r.set_origin(ox, oy);
+        let mut seed = 7u32;
+        let mut rnd = move || {
+            seed ^= seed << 13;
+            seed ^= seed >> 17;
+            seed ^= seed << 5;
+            seed
+        };
+        let glyphs = [' ', '.', '#', '\u{2588}', '\u{2847}'];
+        let mut g = CellGrid::new(w, h);
+        for _ in 0..300 {
+            for _ in 0..(rnd() % 40) {
+                let i = rnd() as usize % (w * h);
+                g.cells[i] = Cell {
+                    ch: glyphs[rnd() as usize % glyphs.len()],
+                    fg: [Color::Default, Color::Idx(3), Color::Rgb(1, 2, 3)][rnd() as usize % 3],
+                    bg: [Color::Default, Color::Idx(200)][rnd() as usize % 2],
+                };
+            }
+            screen.feed(r.render_diff(&g));
+            assert_eq!(screen.region(ox, oy, w, h), g.to_text());
+            assert!(screen
+                .region(0, 0, ox, h + 2 * oy)
+                .chars()
+                .all(|c| c == ' ' || c == '\n'));
+        }
     }
 
     #[test]

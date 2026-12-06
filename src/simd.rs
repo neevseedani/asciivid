@@ -82,7 +82,16 @@ fn accumulate(k: Kernel, acc: &mut [u16], row: &[u8]) {
 /// The vertical pass (most of the work) uses SIMD; the horizontal pass runs on
 /// the `fy` times smaller accumulator row.
 #[allow(clippy::too_many_arguments)]
-pub fn downsample(k: Kernel, src: &[u8], w: usize, h: usize, ch: usize, fx: usize, fy: usize, out: &mut [u8]) {
+pub fn downsample(
+    k: Kernel,
+    src: &[u8],
+    w: usize,
+    h: usize,
+    ch: usize,
+    fx: usize,
+    fy: usize,
+    out: &mut [u8],
+) {
     assert!(fx > 0 && fy > 0 && w % fx == 0 && h % fy == 0 && fy <= 257);
     let (ow, oh) = (w / fx, h / fy);
     let stride = w * ch;
@@ -183,7 +192,11 @@ mod avx2 {
     #[target_feature(enable = "avx2")]
     pub unsafe fn luma(rgb: &[u8], out: &mut [u8]) {
         let n = out.len();
-        let (kr, kg, kb) = (_mm256_set1_epi16(77), _mm256_set1_epi16(150), _mm256_set1_epi16(29));
+        let (kr, kg, kb) = (
+            _mm256_set1_epi16(77),
+            _mm256_set1_epi16(150),
+            _mm256_set1_epi16(29),
+        );
         let mut i = 0;
         while i + 16 <= n {
             let p = rgb.as_ptr().add(i * 3);
@@ -199,7 +212,8 @@ mod avx2 {
                 _mm256_mullo_epi16(bl, kb),
             );
             let y = _mm256_srli_epi16::<8>(sum);
-            let packed = _mm_packus_epi16(_mm256_castsi256_si128(y), _mm256_extracti128_si256::<1>(y));
+            let packed =
+                _mm_packus_epi16(_mm256_castsi256_si128(y), _mm256_extracti128_si256::<1>(y));
             _mm_storeu_si128(out.as_mut_ptr().add(i) as *mut __m128i, packed);
             i += 16;
         }
@@ -278,7 +292,14 @@ mod tests {
     #[test]
     fn downsample_matches_scalar_odd_widths() {
         let k = Kernel::detect();
-        for (w, h, ch, fx, fy) in [(4, 8, 1, 4, 8), (68, 16, 1, 4, 8), (36, 8, 3, 4, 8), (130, 12, 1, 2, 2), (6, 4, 3, 2, 4), (1, 1, 1, 1, 1)] {
+        for (w, h, ch, fx, fy) in [
+            (4, 8, 1, 4, 8),
+            (68, 16, 1, 4, 8),
+            (36, 8, 3, 4, 8),
+            (130, 12, 1, 2, 2),
+            (6, 4, 3, 2, 4),
+            (1, 1, 1, 1, 1),
+        ] {
             let src = noise(w * h * ch, (w * h) as u32);
             let n = (w / fx) * (h / fy) * ch;
             let (mut a, mut b) = (vec![0; n], vec![0; n]);

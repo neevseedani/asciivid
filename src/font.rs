@@ -102,7 +102,16 @@ const ASCII: [[u8; 8]; 95] = [
 ];
 
 /// Pixel offsets of braille dots 1-8 inside the 8x8 cell, as (column bit, row).
-const BRAILLE_DOTS: [(u8, usize); 8] = [(1, 0), (1, 2), (1, 4), (5, 0), (5, 2), (5, 4), (1, 6), (5, 6)];
+const BRAILLE_DOTS: [(u8, usize); 8] = [
+    (1, 0),
+    (1, 2),
+    (1, 4),
+    (5, 0),
+    (5, 2),
+    (5, 4),
+    (1, 6),
+    (5, 6),
+];
 
 /// The 8x8 bitmap for `ch`. Unknown characters draw as a hollow box.
 pub fn glyph(ch: char) -> [u8; 8] {
@@ -162,7 +171,13 @@ mod tests {
         let g = glyph('\u{2801}');
         assert!(pixel(&g, 1, 0) && pixel(&g, 2, 1));
         assert!(!pixel(&g, 5, 0));
-        assert_eq!(glyph('\u{28FF}').iter().map(|r| r.count_ones()).sum::<u32>(), 8 * 4);
+        assert_eq!(
+            glyph('\u{28FF}')
+                .iter()
+                .map(|r| r.count_ones())
+                .sum::<u32>(),
+            8 * 4
+        );
     }
 
     #[test]
@@ -179,7 +194,17 @@ mod tests {
             for y in 0..8 {
                 let line: Vec<String> = row
                     .iter()
-                    .map(|c| (0..8).map(|x| if pixel(&glyph(*c as char), x, y) { '#' } else { '.' }).collect())
+                    .map(|c| {
+                        (0..8)
+                            .map(|x| {
+                                if pixel(&glyph(*c as char), x, y) {
+                                    '#'
+                                } else {
+                                    '.'
+                                }
+                            })
+                            .collect()
+                    })
                     .collect();
                 println!("{}", line.join(" "));
             }
