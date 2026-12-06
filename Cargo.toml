@@ -8,6 +8,7 @@ description = "Real-time video to ASCII in the terminal"
 readme = "README.md"
 keywords = ["ascii", "terminal", "video", "ffmpeg"]
 categories = ["command-line-utilities", "multimedia::video"]
+default-run = "asciivid"
 
 [dependencies]
 anyhow = "1"
