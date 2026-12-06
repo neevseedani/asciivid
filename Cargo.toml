@@ -1,0 +1,29 @@
+[package]
+name = "asciivid"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.80"
+license = "MIT"
+description = "Real-time video to ASCII in the terminal"
+readme = "README.md"
+keywords = ["ascii", "terminal", "video", "ffmpeg"]
+categories = ["command-line-utilities", "multimedia::video"]
+
+[dependencies]
+anyhow = "1"
+clap = { version = "4", features = ["derive"] }
+crossterm = "0.28"
+serde = { version = "1", features = ["derive"] }
+toml = "0.8"
+
+[[bin]]
+name = "asciivid"
+path = "src/main.rs"
+
+[[bin]]
+name = "asciivid-bench"
+path = "src/bin/bench.rs"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
