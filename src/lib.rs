@@ -16,5 +16,6 @@ pub mod layout;
 pub mod map;
 pub mod pipeline;
 pub mod player;
+pub mod presets;
 pub mod render;
 pub mod simd;

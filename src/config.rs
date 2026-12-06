@@ -10,6 +10,9 @@ Keys while playing:
   q / Esc / Ctrl-C   quit
   space              pause / resume
   left / right       seek -5s / +5s (down / up: -30s / +30s)
+  Ctrl+0 .. Ctrl+9   jump to 0% .. 90% of the clip
+  l                  toggle loop
+  1 .. 5             look presets (mosaic, glyphs, mono-dense, braille, edges-fill)
   , / .              speed down / up
   r                  cycle glyph ramp
   c                  cycle color mode
@@ -222,12 +225,12 @@ impl Default for Settings {
             gamma: 1.0,
             saturation: 1.0,
             speed: 1.0,
-            looping: false,
+            looping: true,
             seek: 0.0,
             duration: None,
             fps: None,
             mute: false,
-            status: false,
+            status: true,
         }
     }
 }
@@ -374,6 +377,13 @@ mod tests {
 
     fn toml_file(text: &str) -> tempfile_lite::TempFile {
         tempfile_lite::TempFile::new("config.toml", text)
+    }
+
+    #[test]
+    fn defaults_loop_and_status_on() {
+        let s = Settings::default();
+        assert!(s.looping);
+        assert!(s.status);
     }
 
     #[test]

@@ -3,7 +3,22 @@
 Play video as text in the terminal. ffmpeg decodes and scales; a pixel pipeline maps
 frames to glyphs; a diff renderer writes only the cells that changed.
 
+Playback loops by default. The status HUD stays on so you can see the current look
+and jump between presets while the clip runs.
+
 ![demo](docs/demo.gif)
+
+## Quick start
+
+```bash
+brew install ffmpeg   # or: sudo apt install ffmpeg
+cargo install --path .
+asciivid clip.mp4 -c truecolor --fill
+```
+
+`--fill` paints each cell's background with the sampled color and draws the glyph
+on top (mosaic look). While playing, press `1` for that preset, or `2`..`5` for
+others. Press `?` for the full key list.
 
 ## Benchmark
 
@@ -49,6 +64,45 @@ asciivid clip.mp4 -o out.html
 asciivid clip.mp4 -o out.gif -W 80
 ```
 
+### Looks gallery
+
+Same looks as in-player presets `1`..`5`:
+
+```bash
+# 1 mosaic - colored cell backgrounds + glyphs
+asciivid clip.mp4 -c truecolor --fill
+
+# 2 glyphs - colored glyphs on the default background
+asciivid clip.mp4 -c truecolor
+
+# 3 mono dense - high-detail grayscale ramp
+asciivid clip.mp4 -c mono -r dense
+
+# 4 braille - 2x4 dots per cell
+asciivid clip.mp4 -c truecolor -r braille
+
+# 5 edges + fill - Sobel lines over a filled ramp
+asciivid clip.mp4 -c truecolor --fill -m edges
+```
+
+Other useful combinations:
+
+```bash
+asciivid clip.mp4 -c 256 --fill -r blocks
+asciivid clip.mp4 -c mono -d fs
+asciivid clip.mp4 -c truecolor -m shape
+asciivid clip.mp4 --invert          # for light terminal backgrounds
+asciivid clip.mp4 --loop=false      # play once (loop is on by default)
+asciivid clip.mp4 --status=false    # hide the HUD
+```
+
+### Playback
+
+- Loop and status HUD are on by default.
+- HUD example: `> 1:12/3:40 loop* 1.00x | ramp:standard color:truecolor fill* mode:ramp | 1-5 presets ^0-9 seek% ?:help`
+- `l` toggles loop; `s` toggles the HUD; `1`..`5` apply look presets without restarting.
+- Arrows seek by 5s / 30s. `Ctrl+0` .. `Ctrl+9` jump to 0% .. 90% of the clip.
+
 ### Flags
 
 | Flag | Description |
@@ -70,12 +124,12 @@ asciivid clip.mp4 -o out.gif -W 80
 | `--gamma F` | Gamma; above 1 brightens midtones |
 | `--saturation F` | Color saturation; 0 is gray |
 | `--speed F` | Playback speed multiplier |
-| `--loop` | Restart at end of input |
+| `--loop` | Loop playback (`true` by default; use `--loop=false` to disable) |
 | `--seek TIME` | Start position (`90`, `1:30`, `1:02:03.5`) |
 | `-t`, `--duration TIME` | Stop after this much input time |
 | `--fps F` | Override frame rate |
 | `--mute` | Do not play audio |
-| `--status` | Show the status line |
+| `--status` | Status HUD (`true` by default; use `--status=false` to hide) |
 | `--config PATH` | TOML config file |
 
 ### Keybindings
@@ -85,6 +139,9 @@ Keys while playing:
   q / Esc / Ctrl-C   quit
   space              pause / resume
   left / right       seek -5s / +5s (down / up: -30s / +30s)
+  Ctrl+0 .. Ctrl+9   jump to 0% .. 90% of the clip
+  l                  toggle loop
+  1 .. 5             look presets (mosaic, glyphs, mono-dense, braille, edges-fill)
   , / .              speed down / up
   r                  cycle glyph ramp
   c                  cycle color mode
@@ -105,12 +162,13 @@ Keys while playing:
 Optional `~/.config/asciivid/config.toml` (kebab-case keys). CLI flags override the file.
 
 ```toml
-ramp = "dense"
-color = "256"
-contrast = 1.2
+ramp = "standard"
+color = "truecolor"
+fill = true
 loop = true
-mute = false
 status = true
+mute = false
+contrast = 1.0
 ```
 
 ## Layout
@@ -119,6 +177,7 @@ status = true
 | --- | --- |
 | `src/main.rs` | CLI entry |
 | `src/config.rs` | Settings, flags, key help |
+| `src/presets.rs` | Look presets and percent-seek helper |
 | `src/ffmpeg.rs` | ffmpeg / ffprobe / ffplay |
 | `src/pipeline.rs` | RGB24 frame to cell grid |
 | `src/simd.rs` | Luma and downsample (scalar, NEON, AVX2) |

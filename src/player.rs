@@ -4,6 +4,7 @@ use crate::config::Settings;
 use crate::ffmpeg::{self, Audio, Decoder, Frame, Meta, Source};
 use crate::layout::{center, fit};
 use crate::pipeline::Pipeline;
+use crate::presets;
 use crate::render::Renderer;
 use crate::simd::Kernel;
 use anyhow::{bail, Result};
@@ -349,7 +350,7 @@ impl Player {
         }
         self.status_at = Instant::now();
         let text = if self.help {
-            "q quit  space pause  arrows seek  ,/. speed  r ramp  c color  e mode  d dither  i invert  f fill  -/+ contrast  [/] brightness  g/G gamma  m mute  s status  ? help".to_string()
+            "q quit  space pause  arrows seek  ^0-9 seek%  l loop  1-5 presets  ,/. speed  r ramp  c color  e mode  d dither  i invert  f fill  -/+ contrast  [/] bright  g/G gamma  m mute  s status  ? help".to_string()
         } else if self.s.status {
             self.status_text()
         } else {
@@ -373,26 +374,17 @@ impl Player {
         let pos = t(self.clock.now());
         let dur = self.meta.duration.map(t).unwrap_or_else(|| "live".into());
         let s = &self.s;
+        let play = if self.clock.paused { "||" } else { ">" };
+        let loop_m = if s.looping { "loop*" } else { "loop-" };
+        let fill = if s.fill { " fill*" } else { "" };
+        let inv = if s.invert { " inv" } else { "" };
         format!(
-            " {pos}/{dur}{}  {:.0} fps  {} dropped  {}x{}  ramp {}  color {}{}  mode {}  dither {}{}  contrast {:.1}  bright {:+.2}  gamma {:.1}  speed {:.2}x  {} B/frame  {}{} ",
-            if self.clock.paused { " paused" } else { "" },
-            self.measured_fps,
-            self.dropped,
-            self.pipeline.cols,
-            self.pipeline.rows,
+            " {play} {pos}/{dur} {loop_m} {:.2}x | ramp:{} color:{}{fill} mode:{} dither:{}{inv} | 1-5 presets ^0-9 seek% ?:help ",
+            s.speed,
             s.ramp.name(),
             s.color.name(),
-            if s.fill { "+fill" } else { "" },
             s.mode.name(),
             s.dither.name(),
-            if s.invert { "  inverted" } else { "" },
-            s.contrast,
-            s.brightness,
-            s.gamma,
-            s.speed,
-            self.last_bytes,
-            self.kernel.name(),
-            if self.audio.is_some() { "  audio" } else { "" },
         )
     }
 
@@ -430,6 +422,10 @@ impl Player {
     }
 
     fn seek(&mut self, delta: f64) -> Result<()> {
+        self.seek_to(self.clock.now() + delta)
+    }
+
+    fn seek_to(&mut self, pos: f64) -> Result<()> {
         if self.live {
             return Ok(());
         }
@@ -439,7 +435,7 @@ impl Player {
             .map(|d| (d - 0.5).max(0.0))
             .unwrap_or(f64::MAX);
         let max = self.end.map_or(max, |e| max.min(e - 0.5));
-        let pos = (self.clock.now() + delta).clamp(0.0, max.max(0.0));
+        let pos = pos.clamp(0.0, max.max(0.0));
         self.restart(pos)?;
         self.show_paused_frame()
     }
@@ -473,6 +469,18 @@ impl Player {
     }
 
     fn key(&mut self, k: KeyEvent) -> Result<bool> {
+        if let KeyCode::Char(ch @ '0'..='9') = k.code {
+            if k.modifiers.contains(KeyModifiers::CONTROL) {
+                let n = ch as u8 - b'0';
+                if let Some(pos) = presets::percent_seek(n, self.meta.duration) {
+                    self.seek_to(pos)?;
+                }
+                self.status_at = Instant::now() - STATUS_INTERVAL;
+                self.write_status(true)?;
+                return Ok(true);
+            }
+        }
+
         let s = &mut self.s;
         let mut changed = true;
         match k.code {
@@ -511,6 +519,7 @@ impl Player {
             KeyCode::Char('d') => s.dither = s.dither.next(),
             KeyCode::Char('i') => s.invert = !s.invert,
             KeyCode::Char('f') => s.fill = !s.fill,
+            KeyCode::Char('l') => s.looping = !s.looping,
             KeyCode::Char('-') | KeyCode::Char('_') => s.contrast = (s.contrast - 0.1).max(0.0),
             KeyCode::Char('+') | KeyCode::Char('=') => s.contrast = (s.contrast + 0.1).min(5.0),
             KeyCode::Char('[') => s.brightness = (s.brightness - 0.05).max(-1.0),
@@ -526,6 +535,10 @@ impl Player {
                 self.help = false;
             }
             KeyCode::Char('?') | KeyCode::Char('h') => self.help = !self.help,
+            KeyCode::Char(ch @ '1'..='5') => {
+                let n = ch as u8 - b'0';
+                changed = presets::apply(n, s);
+            }
             _ => changed = false,
         }
         if changed {
